@@ -83,6 +83,7 @@ ER_MIN = 0.10             # rendimiento esperado anual a 10 años mínimo para c
 EXTREMO_ER = 0.05          # por debajo de esto el precio es extremo
 G_MAX, G_FINAL = 0.30, 0.04
 MULT_SALIDA, MULT_SALIDA_FIN = 25, 15
+VARIANTE = (os.environ.get("CALIDAD_VARIANTE") or "").strip()      # solo para pruebas: "mult", "g" o "ambos"
 MOM_CORTE = 0.10           # 10% de peor momentum residual: no se compra
 PESOS_COMB = (0.50, 0.25, 0.25)   # ranking combinado: calidad, precio, tendencia
 MESES_REG = 36
@@ -973,12 +974,16 @@ def evaluar(m, precio, liq, fx, mom_pct=np.nan):
             fy = np.nan                              # dato dudoso (valor de mercado o moneda mal informados)
     if pd.notna(fy):
         v, ca = m.get("ventas_cagr"), m.get("crec_accion")
+        if VARIANTE in ("g", "ambos") and pd.notna(v) and pd.notna(m.get("ventas_ult")):
+            v = (v + m["ventas_ult"]) / 2          # prueba: mitad promedio de 5 años, mitad último año
         if pd.notna(v):       # apoyado en las ventas; la caja por acción suma o resta como mucho 3 puntos
             g = v + (float(np.clip(ca - v, -0.03, 0.03)) if pd.notna(ca) else 0.0)
         else:
             g = ca if pd.notna(ca) else 0.0
         g = float(np.clip(g, 0, G_MAX))
         mult = MULT_SALIDA_FIN if fin else MULT_SALIDA
+        if VARIANTE in ("mult", "ambos"):          # prueba: venta final de 12 veces (crece 4% o menos) a 25 veces (15% o más)
+            mult = mult * float(np.clip(12 + (g - 0.04) / 0.11 * 13, 12, 25)) / 25
         er = tir_10(fy, g, mult)
         if fy > 0 and pd.notna(precio):
             pc = precio * fy / caja_necesaria(ER_MIN, g, mult)

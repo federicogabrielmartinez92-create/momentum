@@ -1,0 +1,38 @@
+name: Prueba de estrategia
+
+# Backtests de prueba, aparte de la app. Corre solo al subir cambios a una rama que empiece con "prueba-".
+on:
+  push:
+    branches: ["prueba-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      CALIDAD_SEC_AGENTE: ${{ vars.CALIDAD_SEC_AGENTE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Cuatro variantes (no tocan la app)
+        run: |
+          for v in base mult g ambos; do
+            export CALIDAD_VARIANTE=$v BT_ESTADO_SALIDA=/tmp/estado_$v.json
+            python backtest_calidad.py > /tmp/bt_$v.log 2>&1 || (tail -30 /tmp/bt_$v.log; exit 1)
+            cp historial_calidad.json resultado_val_bt_$v.json
+            python calidad.py --explorador > /tmp/ex_$v.log 2>&1 || (tail -30 /tmp/ex_$v.log; exit 1)
+            cp explorador_calidad.json resultado_val_rk_$v.json
+            tail -3 /tmp/bt_$v.log
+          done
+      - name: Guardar el resultado en la rama de prueba
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add resultado_val_*.json
+          git commit -m "Resultado de la prueba [skip ci]" && git push
