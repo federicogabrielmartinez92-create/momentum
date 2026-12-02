@@ -26,11 +26,27 @@ INICIO_BACKTEST_MOM = "2011-01-03"
 _CANDADO_MOM = threading.Lock()      # momentum.py usa una variable global para la fecha de inicio: un cálculo por vez
 
 
+def ultimo_cierre_completo():
+    """Último día con cierre definitivo de Nueva York (desde las 16:45 de allá). Sirve para descartar el precio parcial
+    de hoy cuando un cálculo corre con el mercado abierto (por ejemplo, una tarea de GitHub muy demorada)."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    ahora = datetime.now(ZoneInfo("America/New_York"))
+    d = ahora.date()
+    if ahora.weekday() >= 5 or (ahora.hour, ahora.minute) < (16, 45):
+        d -= timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return pd.Timestamp(d)
+
+
 def datos_momentum(inicio_real):
     with _CANDADO_MOM:
         try:
             M.INICIO = INICIO_BACKTEST_MOM
             px, vo = M.descargar()
+            corte = ultimo_cierre_completo()
+            px, vo = px[px.index <= corte], vo[vo.index <= corte]
             motor = M.Motor(px, vo)
             bt = M.simular(motor)
             M.INICIO = inicio_real
@@ -211,6 +227,7 @@ def datos_reversion(niveles=None):
     tick = list(SCR.LISTA_TICKERS)
     datos = yf.download(tick + ["SPY"], period="max", interval="1d", auto_adjust=True, group_by="ticker", threads=True, progress=False)
     precios = {}
+    corte = ultimo_cierre_completo()
     for t in tick + ["SPY"]:
         try:
             df = datos[t][["Close", "Volume"]].dropna(subset=["Close"])
@@ -219,7 +236,9 @@ def datos_reversion(niveles=None):
         if len(df):
             if df.index.tz is not None:
                 df.index = df.index.tz_localize(None)
-            precios[t] = df
+            df = df[df.index <= corte]
+            if len(df):
+                precios[t] = df
     spy = precios.pop("SPY")["Close"]
     SCR.SPY_SERIE = spy
     media = spy.rolling(cfg["mercado_media_dias"]).mean()

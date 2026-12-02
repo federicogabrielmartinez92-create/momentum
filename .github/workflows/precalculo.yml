@@ -5,6 +5,8 @@ name: Precálculo del dashboard
 on:
   schedule:
     - cron: "37 22 * * 1-5"
+    # Segundo intento a las 01:07 UTC (22:07 Argentina), por si GitHub saltea o demora el primero.
+    - cron: "7 1 * * 2-6"
   workflow_dispatch:
 
 permissions:
