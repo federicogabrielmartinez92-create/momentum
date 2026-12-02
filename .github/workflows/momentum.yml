@@ -4,7 +4,7 @@ on:
   schedule:
     # Días 1 a 4 de cada mes a las 10:17 UTC (7:17 Argentina).
     # El programa solo manda el mail si ese día es el primer día hábil del mes.
-    - cron: "17 10 1-4 * *"
+    - cron: "17 10 1-7 * *"
   workflow_dispatch:
     inputs:
       forzar:

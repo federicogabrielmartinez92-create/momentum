@@ -655,6 +655,20 @@ def main():
     solo_panel = "--solo-panel" in sys.argv          # actualiza panel_momentum.json sin mandar mail
     forzar = os.environ.get("FORZAR", "0") == "1" or "--forzar" in sys.argv or solo_panel
     primer = es_primer_dia_habil(hoy)
+    # Operación atrasada: si GitHub no corrió la tarea el primer día hábil (o la corrió al día siguiente), se hace ahora
+    # con la fecha de ese día, es decir, con el cierre del último día del mes anterior, como estaba previsto.
+    if not primer and not solo_panel and hoy.day <= 7:
+        d1 = next(date(hoy.year, hoy.month, k) for k in range(1, 8) if es_primer_dia_habil(date(hoy.year, hoy.month, k)))
+        hecha = False
+        try:
+            with open("panel_momentum.json", encoding="utf-8") as fh:
+                pm_ = json.load(fh)
+            hecha = pm_.get("modo") == "ORDEN" and str(pm_.get("fecha", ""))[:7] == hoy.isoformat()[:7]
+        except Exception:       # noqa: BLE001
+            pass
+        if d1 < hoy and not hecha:
+            print(f"{hoy}: la operación del {d1} quedó sin hacer; se hace ahora con la fecha de ese día.")
+            hoy, primer = d1, True
     if not primer and not forzar:
         print(f"{hoy}: no es el primer día hábil del mes. No se envía nada.")
         return
